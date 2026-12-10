@@ -1,9 +1,12 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
 import { ReactNode } from "react";
 import { QuotaFailure } from "../quota/errors";
 import { formatAge, formatRelative, formatShortDateTime, providerTitle } from "../quota/format";
 import { ProviderState } from "../quota/refresh";
 import { ProviderId } from "../quota/types";
+
+/** Provider logos that tell limits apart when several providers share the list or the widget. */
+export const PROVIDER_ICONS: Record<ProviderId, Image.Asset> = { claude: "claude.svg", codex: "codex.svg" };
 
 interface FailureCopy {
   title: string;

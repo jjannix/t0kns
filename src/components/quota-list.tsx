@@ -5,7 +5,6 @@ import {
   Color,
   environment,
   Icon,
-  Image,
   Keyboard,
   List,
   openExtensionPreferences,
@@ -37,15 +36,12 @@ import { ResetReminder, resetReminderId } from "../quota/reminders";
 import { ProviderId, QuotaProvider, QuotaSnapshot, QuotaWindow, UsageCredits } from "../quota/types";
 import { CreditsDetail } from "./credits-detail";
 import { LimitPinActions, LimitPinsList } from "./limit-pins";
-import { ProviderStateItem } from "./provider-state";
+import { PROVIDER_ICONS, ProviderStateItem } from "./provider-state";
 import { LEVEL_COLORS, LEVEL_LABELS, QuotaDetail } from "./quota-detail";
 import { ResetsDetail } from "./resets-detail";
 import { ResetReminderActions, ResetRemindersList } from "./reset-reminders";
 
 const COPY_DIAGNOSTICS_SHORTCUT: Keyboard.Shortcut = { modifiers: ["ctrl", "shift"], key: "d" };
-
-/** Provider logos that tell rows apart when several providers' sections share the list. */
-const PROVIDER_ICONS: Record<ProviderId, Image.Asset> = { claude: "claude.svg", codex: "codex.svg" };
 
 /** Each provider's own usage page, for comparing readings or checking limits when the CLI can't. */
 const USAGE_PAGES: Record<ProviderId, string> = {

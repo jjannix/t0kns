@@ -237,6 +237,18 @@ export function formatShortDateTime(timestamp: number, now: number): string {
   return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}${year}, ${time}`;
 }
 
+/** The shortest unambiguous local time for a coming reset: "21:34", "Tue 21:34" within six days, or "20 Oct". */
+export function formatResetTime(timestamp: number, now: number): string {
+  const date = new Date(timestamp);
+  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  if (date.toDateString() === new Date(now).toDateString()) {
+    return time;
+  }
+  return timestamp - now < 6 * DAY_MS
+    ? `${WEEKDAYS[date.getDay()]} ${time}`
+    : `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
 export function formatRelative(timestamp: number, now: number): string {
   const delta = timestamp - now;
   if (Math.abs(delta) < MINUTE_MS) {

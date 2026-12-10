@@ -69,6 +69,14 @@ const COMPACT_FAILURES: Record<QuotaErrorKind, string> = {
   unavailable: "unavailable",
 };
 
+export function compactFailure(kind: QuotaErrorKind): string {
+  return COMPACT_FAILURES[kind];
+}
+
+export function compactProviderName(provider: ProviderId): string {
+  return provider === "claude" ? "Claude" : providerTitle(provider);
+}
+
 function shortFailure(provider: ProviderId, kind: QuotaErrorKind): string {
   return kind === "unsupported-auth" ? NO_SUBSCRIPTION_SIGN_IN[provider] : SHORT_FAILURES[kind];
 }
@@ -192,7 +200,7 @@ function pinnedProviderTexts(
   now: number,
   timedOut = false,
 ): string[] | undefined {
-  const name = provider.id === "claude" ? "Claude" : providerTitle(provider.id);
+  const name = compactProviderName(provider.id);
   const snapshot = state?.snapshot;
   if (!snapshot) return smartProviderTexts(provider, state, now, timedOut);
 
@@ -229,7 +237,7 @@ function pinnedProviderTexts(
   const describe = (level: number) => {
     const compact = level >= 4 && [...selected.values()].every((window) => window.usedPercent !== undefined);
     const values = [...selected.values()].map((window) => {
-      const label = pinnedWindowLabel(window);
+      const label = compactWindowLabel(window);
       const used = window.usedPercent;
       if (used === undefined) return `${label} unavailable`;
       const quota =
@@ -248,7 +256,7 @@ function pinnedProviderTexts(
   return [0, 1, 2, 3, 4].map(describe).filter((text, i, texts) => i === 0 || text !== texts[i - 1]);
 }
 
-function pinnedWindowLabel(window: Pick<QuotaWindow, "scope" | "label" | "durationMinutes">): string {
+export function compactWindowLabel(window: Pick<QuotaWindow, "scope" | "label" | "durationMinutes">): string {
   const duration = shortWindowLabel(window.durationMinutes) ?? window.label;
   return [window.scope, duration === "week" ? "wk" : duration].filter(Boolean).join(" ");
 }
@@ -283,7 +291,7 @@ function smartProviderTexts(
   now: number,
   timedOut = false,
 ): string[] {
-  const name = provider.id === "claude" ? "Claude" : providerTitle(provider.id);
+  const name = compactProviderName(provider.id);
   const snapshot = state?.snapshot;
   if (!snapshot) {
     if (timedOut) return [`${name}: unavailable`];
@@ -391,7 +399,7 @@ function summaryNotes(state: ProviderState | undefined, snapshot: QuotaSnapshot,
 }
 
 /** Status applies to the whole reading even when the summary omits a window or has no percentages. */
-function readingWarnings(state: ProviderState | undefined, now: number): string[] {
+export function readingWarnings(state: ProviderState | undefined, now: number): string[] {
   const snapshot = state?.snapshot;
   const warnings: string[] = [];
   if (snapshot?.usageAllowed === false) {

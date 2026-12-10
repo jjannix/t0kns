@@ -2,7 +2,7 @@ import { Cache, showToast, Toast, updateCommandMetadata } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SnapshotCache } from "../quota/cache";
 import { formatRelative, providerTitle } from "../quota/format";
-import { ProviderState, QuotaRefresher } from "../quota/refresh";
+import { ProviderState, QuotaRefresher, RefreshOutcome } from "../quota/refresh";
 import { searchSubtitle } from "../quota/summary";
 import { QuotaProvider } from "../quota/types";
 import { failureCopy } from "../components/provider-state";
@@ -12,6 +12,28 @@ const store = new Cache({ namespace: "quota" });
 /** A refresher backed by the cache all of t0kns's commands share. */
 export function createQuotaRefresher(providers: readonly QuotaProvider[]): QuotaRefresher {
   return new QuotaRefresher(providers, new SnapshotCache(store));
+}
+
+/** Explains a refresh the user asked for that didn't produce new readings. */
+export async function reportRefreshProblems(
+  results: readonly { provider: QuotaProvider; outcome: RefreshOutcome }[],
+): Promise<void> {
+  for (const { provider, outcome } of results) {
+    const title = providerTitle(provider.id);
+    if (outcome.status === "cooling-down") {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `${title} is rate limited`,
+        message: `Next refresh allowed ${formatRelative(outcome.retryAfter, Date.now())}`,
+      });
+    } else if (outcome.status === "failed") {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Couldn't refresh ${title}`,
+        message: failureCopy(provider.id, outcome.failure, Date.now()).title,
+      });
+    }
+  }
 }
 
 /** Cached snapshots render immediately; stale or missing readings refresh once on open. */
@@ -28,23 +50,7 @@ export function useQuota(providers: readonly QuotaProvider[]) {
   }, [refresher]);
 
   const refresh = useCallback(async () => {
-    const results = await refresher.refreshAll({ force: true });
-    for (const { provider, outcome } of results) {
-      const title = providerTitle(provider.id);
-      if (outcome.status === "cooling-down") {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `${title} is rate limited`,
-          message: `Next refresh allowed ${formatRelative(outcome.retryAfter, Date.now())}`,
-        });
-      } else if (outcome.status === "failed") {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: `Couldn't refresh ${title}`,
-          message: failureCopy(provider.id, outcome.failure, Date.now()).title,
-        });
-      }
-    }
+    await reportRefreshProblems(await refresher.refreshAll({ force: true }));
   }, [refresher]);
 
   return { states, refresh };
