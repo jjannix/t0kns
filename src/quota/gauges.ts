@@ -8,7 +8,7 @@ import {
 } from "./format";
 import { belongsToProvider, LimitPins, pinKey, pinnedWindow } from "./pins";
 import { isStale, ProviderState } from "./refresh";
-import { availableResets } from "./resets";
+import { availableResets, expiringSoon, RESET_EXPIRY_WARNING_MS } from "./resets";
 import { compactFailure, compactProviderName, compactWindowLabel, readingWarnings } from "./summary";
 import { ProviderId, QuotaProvider, QuotaSnapshot, QuotaWindow } from "./types";
 
@@ -18,7 +18,7 @@ export interface LimitGauge {
   provider: ProviderId;
   title: string;
   subtitle: string;
-  /** Share of the limit that is left, 0–1. Undefined for saved resets too. */
+  /** Share of the limit that is left, 0–1. For an expiring reset, the share of the warning period left. */
   remaining?: number;
   value?: string;
   level?: QuotaLevel;
@@ -37,8 +37,8 @@ const RANK = { preferred: 0, critical: 1, normal: 2, noReading: 3, resets: 4 };
 /**
  * Gauges for the widget, most important first. With pins for the enabled profiles: every pinned limit, plus
  * account-wide limits that are nearly used up, as in Quick Check. Without pins: every account-wide limit.
- * Saved limit resets always come last: Raycast has no page breaks, so this is what gives them their own page
- * when the limits fill the pages before it.
+ * Saved limit resets always come last, even when one is about to expire: Raycast has no page breaks, so this is
+ * what gives them their own page when the limits fill the pages before it.
  * Times are absolute because Raycast keeps showing the saved card between refreshes.
  */
 export function limitGauges(
@@ -156,6 +156,7 @@ function resetsGauge(
   const { count, items } = availableResets(snapshot.resets, now);
   if (count === 0) return [];
   const expiresAt = items[0]?.expiresAt;
+  const soon = expiringSoon(snapshot.resets, now);
   return [
     {
       gauge: {
@@ -164,6 +165,9 @@ function resetsGauge(
         title: `${name} · Saved limit resets`,
         subtitle: expiresAt === undefined ? "saved" : `expires ${formatResetTime(expiresAt, now)}`,
         value: count === 1 ? "1 reset" : `${count} resets`,
+        // Only an expiring reset gets a ring, as a warning that drains until the deadline.
+        remaining: soon === undefined ? undefined : (soon - now) / RESET_EXPIRY_WARNING_MS,
+        level: soon === undefined ? undefined : "critical",
         isStale: !state.loading && isStale(snapshot, now),
         tooltip: [
           expiresAt === undefined

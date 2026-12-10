@@ -13,7 +13,7 @@ Pin the limits you actually care about. Quick Check can show your preferred limi
 
 **AI Limits** shows your limits as rings above the results in Raycast's root search. It needs Raycast 2.16 or newer. Run **Manage Widgets** in Raycast to add it.
 
-Each ring shows how much of a limit is left, its window, and when it resets. A used-up limit has a red logo and shows when it's back. With Limit Pins, the preferred limit comes first, then account-wide limits with less than 10% left, then your other pins. Without pins, all account-wide limits show. Saved limit resets always come last, with their count and next expiry. They get a page of their own when your limits fill the pages before it, for example four limits at third width. Wider cards fit more rings: one at quarter width, up to four from two-thirds width.
+Each ring shows how much of a limit is left, its window, and when it resets. A used-up limit has a red logo and shows when it's back. With Limit Pins, the preferred limit comes first, then account-wide limits with less than 10% left, then your other pins. Without pins, all account-wide limits show. Saved limit resets always come last, with their count and next expiry. They get a page of their own when your limits fill the pages before it, for example four limits at third width. When one expires within three days, an orange ring drains until its deadline. Wider cards fit more rings: one at quarter width, up to four from two-thirds width.
 
 Click the card to open **Check AI Limits**, or select it and press `Ctrl+R` to force a refresh. Readings older than five minutes refresh when the card appears, and every 15 minutes while Raycast is hidden. A provider that takes longer than 20 seconds is stopped; its last reading stays visible but faded.
 

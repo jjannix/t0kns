@@ -138,6 +138,20 @@ test("saved resets always come last, so they can have their own page", () => {
   assert.deepEqual(order(20, NOW - 1), healthy);
 });
 
+test("an expiring reset warns with a draining ring without leaving its place", () => {
+  const show = (hours: number) =>
+    limitGauges(
+      [entry("codex", [fiveHour(20)], { resets: { available: 2, items: [{ expiresAt: NOW + hours * HOUR }] } })],
+      { pins: [] },
+      NOW,
+    ).map(({ value, remaining, level }) => [value, remaining, level]);
+  assert.deepEqual(show(36), [
+    ["80%", 0.8, "ok"],
+    ["2 resets", 0.5, "critical"],
+  ]);
+  assert.deepEqual(show(72)[1], ["2 resets", undefined, undefined]);
+});
+
 test("blocked usage is red even with quota left", () => {
   const [gauge] = limitGauges([entry("codex", [fiveHour(20)], { usageAllowed: false })], { pins: [] }, NOW);
   assert.equal(gauge.level, "exhausted");
