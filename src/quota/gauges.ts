@@ -8,6 +8,7 @@ import {
 } from "./format";
 import { belongsToProvider, LimitPins, pinKey, pinnedWindow } from "./pins";
 import { isStale, ProviderState } from "./refresh";
+import { availableResets } from "./resets";
 import { compactFailure, compactProviderName, compactWindowLabel, readingWarnings } from "./summary";
 import { ProviderId, QuotaProvider, QuotaSnapshot, QuotaWindow } from "./types";
 
@@ -17,7 +18,7 @@ export interface LimitGauge {
   provider: ProviderId;
   title: string;
   subtitle: string;
-  /** Share of the limit that is left, 0–1. */
+  /** Share of the limit that is left, 0–1. Undefined for saved resets too. */
   remaining?: number;
   value?: string;
   level?: QuotaLevel;
@@ -31,11 +32,13 @@ interface RankedGauge {
 }
 
 /** Narrow cards show only the first gauges, so the order matters as much as the selection. */
-const RANK = { preferred: 0, critical: 1, normal: 2, noReading: 3 };
+const RANK = { preferred: 0, critical: 1, normal: 2, noReading: 3, resets: 4 };
 
 /**
  * Gauges for the widget, most important first. With pins for the enabled profiles: every pinned limit, plus
  * account-wide limits that are nearly used up, as in Quick Check. Without pins: every account-wide limit.
+ * Saved limit resets always come last: Raycast has no page breaks, so this is what gives them their own page
+ * when the limits fill the pages before it.
  * Times are absolute because Raycast keeps showing the saved card between refreshes.
  */
 export function limitGauges(
@@ -58,6 +61,7 @@ export function limitGauges(
       return [status(missingReading(state, now))];
     }
 
+    const resets = resetsGauge(provider, name, snapshot, state, now);
     const resolve = (pin: (typeof active)[number]): QuotaWindow =>
       pinnedWindow(pin, snapshot) ?? {
         id: pin.windowId,
@@ -76,16 +80,19 @@ export function limitGauges(
     if (windows.length === 0) {
       // A provider without pins stays out of the way while healthy, unless its reading has a problem to report.
       return active.length > 0 && snapshot.usageAllowed !== false && accountWide.length > 0
-        ? []
-        : [status(snapshot.usageAllowed === false ? "usage blocked" : "no quota data")];
+        ? resets
+        : [status(snapshot.usageAllowed === false ? "usage blocked" : "no quota data"), ...resets];
     }
 
     const preferredId = preferredPin && resolve(preferredPin).id;
     const unique = [...new Map(windows.map((window) => [window.id, window])).values()];
-    return unique.map((window) => ({
-      gauge: windowGauge(provider, name, snapshot, window, state, now),
-      rank: window.id === preferredId ? RANK.preferred : isCritical(window) ? RANK.critical : RANK.normal,
-    }));
+    return [
+      ...unique.map((window) => ({
+        gauge: windowGauge(provider, name, snapshot, window, state, now),
+        rank: window.id === preferredId ? RANK.preferred : isCritical(window) ? RANK.critical : RANK.normal,
+      })),
+      ...resets,
+    ];
   });
 
   // Sorting is stable, so limits keep their reported or pinned order within a rank.
@@ -136,6 +143,42 @@ function windowGauge(
       .filter(Boolean)
       .join(" · "),
   };
+}
+
+/** Saved resets have a count but no quota, so they never carry a percentage. Empty when none are available. */
+function resetsGauge(
+  provider: QuotaProvider,
+  name: string,
+  snapshot: QuotaSnapshot,
+  state: ProviderState,
+  now: number,
+): RankedGauge[] {
+  const { count, items } = availableResets(snapshot.resets, now);
+  if (count === 0) return [];
+  const expiresAt = items[0]?.expiresAt;
+  return [
+    {
+      gauge: {
+        id: `${provider.key}:resets`,
+        provider: provider.id,
+        title: `${name} · Saved limit resets`,
+        subtitle: expiresAt === undefined ? "saved" : `expires ${formatResetTime(expiresAt, now)}`,
+        value: count === 1 ? "1 reset" : `${count} resets`,
+        isStale: !state.loading && isStale(snapshot, now),
+        tooltip: [
+          expiresAt === undefined
+            ? undefined
+            : `${count === 1 ? "Expires" : "Next expires"} ${formatShortDateTime(expiresAt, now)}`,
+          `Redeem through ${name}`,
+          `Checked ${formatShortDateTime(snapshot.checkedAt, now)}`,
+          ...readingWarnings(state, now),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      },
+      rank: RANK.resets,
+    },
+  ];
 }
 
 function missingReading(state: ProviderState | undefined, now: number): string {

@@ -123,6 +123,21 @@ test("a used-up limit says when it is back, until that time has passed", () => {
   assert.equal(show(100, NOW + 3 * HOUR).subtitle, "5h · reset passed");
 });
 
+test("saved resets always come last, so they can have their own page", () => {
+  const order = (used: number, expiresAt?: number, available = 1) =>
+    limitGauges(
+      [entry("codex", [fiveHour(used), weekly(20)], { resets: { available, items: [{ expiresAt }] } })],
+      { pins: [] },
+      NOW,
+    ).map(({ value, subtitle }) => `${value} ${subtitle}`);
+  const healthy = ["80% 5h · 14:00", "80% wk · Tue 12:00"];
+  assert.deepEqual(order(20, NOW + 240 * HOUR), [...healthy, "1 reset expires 27 Oct"]);
+  assert.deepEqual(order(20, undefined, 2), [...healthy, "2 resets saved"]);
+  assert.deepEqual(order(20, NOW + 24 * HOUR), [...healthy, "1 reset expires Sun 12:00"]);
+  assert.deepEqual(order(100, NOW + 240 * HOUR), ["0% 5h · back 14:00", healthy[1], "1 reset expires 27 Oct"]);
+  assert.deepEqual(order(20, NOW - 1), healthy);
+});
+
 test("blocked usage is red even with quota left", () => {
   const [gauge] = limitGauges([entry("codex", [fiveHour(20)], { usageAllowed: false })], { pins: [] }, NOW);
   assert.equal(gauge.level, "exhausted");
